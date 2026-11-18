@@ -12,6 +12,7 @@ return [
     'actions' => [
         'save_appointment' => 'save_appointment_action',
         'complete_appointment' => 'complete_appointment_action',
+        'pay_appointment' => 'pay_appointment_action',
         'cancel_appointment' => 'cancel_appointment_action',
     ],
     'forms' => [

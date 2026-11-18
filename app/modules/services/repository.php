@@ -25,13 +25,13 @@ function is_active_service(PDO $pdo, int $id): bool
 }
 
 /**
- * Serviços com a quantidade de atendimentos concluídos no intervalo [$start, $end).
+ * Serviços com a quantidade de atendimentos pagos no intervalo [$start, $end).
  */
 function service_performance(PDO $pdo, string $start, string $end): array
 {
     return fetch_all(
         $pdo,
-        "SELECT s.id, s.name, s.price, s.cost, COUNT(a.id) AS count FROM services s LEFT JOIN appointments a ON a.service_id = s.id AND a.status = 'Concluído' AND a.appointment_date >= ? AND a.appointment_date < ? GROUP BY s.id, s.name, s.price, s.cost ORDER BY count DESC, s.name",
+        "SELECT s.id, s.name, s.price, s.cost, COUNT(a.id) AS count FROM appointments a JOIN services s ON s.id = a.service_id WHERE a.status = 'Concluído' AND a.paid_at >= ? AND a.paid_at < ? GROUP BY s.id, s.name, s.price, s.cost ORDER BY count DESC, s.name",
         [$start, $end],
     );
 }

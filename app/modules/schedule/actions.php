@@ -36,14 +36,11 @@ function save_appointment_action(PDO $pdo): never
     redirect_to('schedule', ['date' => $date]);
 }
 
-/**
- * Conclui o atendimento e lança receita, custo de insumos e comissão na mesma transação.
- */
 function complete_appointment_action(PDO $pdo): never
 {
     $id = valid_id('id', 'o agendamento', 'schedule');
     $pdo->beginTransaction();
-    $appointment = fetch_one($pdo, 'SELECT a.id, a.appointment_date, a.status, a.professional, p.name AS pet_name, s.name AS service_name, s.price, s.cost FROM appointments a JOIN pets p ON p.id = a.pet_id JOIN services s ON s.id = a.service_id WHERE a.id = ?' . lock_clause($pdo), [$id]);
+    $appointment = fetch_one($pdo, 'SELECT id, appointment_date, status FROM appointments WHERE id = ?' . lock_clause($pdo), [$id]);
     if ($appointment === null || in_array($appointment['status'], ['Cancelado', 'Concluído'], true)) {
         $pdo->rollBack();
         action_error('Este agendamento não pode ser concluído.', 'schedule');
@@ -54,14 +51,40 @@ function complete_appointment_action(PDO $pdo): never
         action_error('O agendamento já foi atualizado.', 'schedule');
     }
 
-    $date = $appointment['appointment_date'];
-    record_automatic_transaction($pdo, $date, 'Serviço · ' . $appointment['service_name'] . ' · ' . $appointment['pet_name'], 'Receita', (float) $appointment['price']);
-    record_automatic_transaction($pdo, $date, 'Insumos · ' . $appointment['pet_name'], 'Custo', (float) $appointment['cost']);
-    record_automatic_transaction($pdo, $date, 'Comissão · ' . $appointment['professional'], 'Comissão', (float) $appointment['price'] * COMMISSION_RATE);
     $pdo->commit();
 
-    set_flash('Atendimento concluído e financeiro atualizado.');
-    redirect_to('schedule', ['date' => $date]);
+    set_flash('Atendimento concluído. Registre o pagamento quando receber.');
+    redirect_to('schedule', ['date' => $appointment['appointment_date']]);
+}
+
+function pay_appointment_action(PDO $pdo): never
+{
+    $id = valid_id('id', 'o agendamento', 'schedule');
+    $pdo->beginTransaction();
+    $appointment = fetch_one(
+        $pdo,
+        'SELECT a.id, a.appointment_date, a.status, a.paid_at, a.professional, p.name AS pet_name, s.name AS service_name, s.price, s.cost FROM appointments a JOIN pets p ON p.id = a.pet_id JOIN services s ON s.id = a.service_id WHERE a.id = ?' . lock_clause($pdo),
+        [$id],
+    );
+    if ($appointment === null || $appointment['status'] !== 'Concluído' || $appointment['paid_at'] !== null) {
+        $pdo->rollBack();
+        action_error('Somente atendimentos concluídos e ainda não pagos podem receber pagamento.', 'schedule');
+    }
+
+    $paymentDate = date('Y-m-d');
+    $updated = execute($pdo, "UPDATE appointments SET paid_at = ? WHERE id = ? AND status = 'Concluído' AND paid_at IS NULL", [$paymentDate, $id]);
+    if ($updated !== 1) {
+        $pdo->rollBack();
+        action_error('O agendamento já foi atualizado.', 'schedule');
+    }
+
+    record_automatic_transaction($pdo, $paymentDate, 'Serviço · ' . $appointment['service_name'] . ' · ' . $appointment['pet_name'], 'Receita', (float) $appointment['price']);
+    record_automatic_transaction($pdo, $paymentDate, 'Insumos · ' . $appointment['pet_name'], 'Custo', (float) $appointment['cost']);
+    record_automatic_transaction($pdo, $paymentDate, 'Comissão · ' . $appointment['professional'], 'Comissão', (float) $appointment['price'] * COMMISSION_RATE);
+    $pdo->commit();
+
+    set_flash('Pagamento registrado e financeiro atualizado.');
+    redirect_to('schedule', ['date' => $appointment['appointment_date']]);
 }
 
 function cancel_appointment_action(PDO $pdo): never

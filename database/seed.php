@@ -93,7 +93,8 @@ function seed_demo_data(PDO $pdo): void
         ['lucas', 'max', 'bath', 'Eliane', $tomorrow, '09:00', 'Agendado'],
     ];
     foreach ($appointments as [$client, $pet, $service, $professional, $date, $time, $status]) {
-        execute($pdo, 'INSERT INTO appointments (client_id, pet_id, service_id, professional, appointment_date, appointment_time, status) VALUES (?, ?, ?, ?, ?, ?, ?)', [$clientIds[$client], $petIds[$pet], $serviceIds[$service], $professional, $date, $time, $status]);
+        $paidAt = $status === 'Concluído' ? $date : null;
+        execute($pdo, 'INSERT INTO appointments (client_id, pet_id, service_id, professional, appointment_date, appointment_time, status, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$clientIds[$client], $petIds[$pet], $serviceIds[$service], $professional, $date, $time, $status, $paidAt]);
     }
 
     $transactions = [

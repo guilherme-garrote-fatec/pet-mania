@@ -1,26 +1,18 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Usuário da sessão atual. O resultado é guardado por requisição; use $refresh após login/logout.
- */
-function signed_in_user(PDO $pdo, bool $refresh = false): ?array
+function signed_in_user(PDO $pdo): ?array
 {
-    static $loaded = false;
-    static $user = null;
-    if ($loaded && !$refresh) {
-        return $user;
+    $id = filter_var($_SESSION['user_id'] ?? null, FILTER_VALIDATE_INT);
+    if (!$id) {
+        return null;
     }
 
-    $loaded = true;
-    $user = null;
-    $id = filter_var($_SESSION['user_id'] ?? null, FILTER_VALIDATE_INT);
-    if ($id) {
-        $user = fetch_one($pdo, 'SELECT id, name, email, role FROM users WHERE id = ?', [$id]);
-        if ($user === null) {
-            unset($_SESSION['user_id']);
-        }
+    $user = fetch_one($pdo, 'SELECT id, name, email, role FROM users WHERE id = ?', [$id]);
+    if ($user === null) {
+        unset($_SESSION['user_id']);
     }
+
     return $user;
 }
 

@@ -5,7 +5,7 @@ const APPOINTMENT_STATUSES = ['Agendado', 'Em andamento', 'Concluído', 'Cancela
 /** Percentual do preço do serviço pago ao profissional na conclusão do atendimento. */
 const COMMISSION_RATE = 0.15;
 
-const APPOINTMENT_DETAILS_SQL = 'SELECT a.*, c.name AS client_name, p.name AS pet_name, p.breed, s.name AS service_name, s.duration FROM appointments a JOIN clients c ON c.id = a.client_id JOIN pets p ON p.id = a.pet_id JOIN services s ON s.id = a.service_id';
+const APPOINTMENT_DETAILS_SQL = 'SELECT a.*, c.name AS client_name, p.name AS pet_name, p.breed, s.name AS service_name, s.duration, s.price AS service_price FROM appointments a JOIN clients c ON c.id = a.client_id JOIN pets p ON p.id = a.pet_id JOIN services s ON s.id = a.service_id';
 
 /**
  * Somente agendamentos pendentes podem ser editados.

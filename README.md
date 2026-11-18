@@ -7,7 +7,7 @@ original usado como referência visual e permanece separado da aplicação PHP.
 ## Funcionalidades
 
 - Autenticação por sessão com `password_hash()` / `password_verify()`.
-- Agenda: cadastro, edição, pesquisa por data/status, conclusão e cancelamento.
+- Agenda: cadastro, edição, pesquisa por data/status, conclusão, registro de pagamento e cancelamento.
 - Clientes e pets: cadastro, atualização dos dados do tutor, pets e histórico.
 - Produtos: pesquisa, estoque, preço, custo, margem, edição e remoção protegida.
 - Serviços: cadastro, edição e ativação/desativação.
@@ -64,7 +64,9 @@ seed: `php database/seed.php admin@petmania.local "Nome da administradora"`.
 
 ## Observações de operação
 
-- A conclusão de um atendimento cria receita, custo e comissão uma única vez.
+- A conclusão do atendimento é independente do recebimento. Use “Marcar pago” na
+  agenda para lançar a receita, os custos e a comissão; somente então o
+  atendimento entra no financeiro. A data dos lançamentos é a data do pagamento.
 - Somente agendamentos pendentes (`Agendado`) podem ser editados ou cancelados.
 - A venda reduz o estoque na mesma transação que grava a venda e o financeiro.
 - Lançamentos financeiros automáticos são somente leitura; os manuais podem ser
@@ -74,6 +76,18 @@ seed: `php database/seed.php admin@petmania.local "Nome da administradora"`.
   conforme as restrições de integridade.
 - Em produção, configure HTTPS e use `public/` como document root. Não exponha
   o diretório raiz do projeto ao servidor web.
+
+### Atualização de bancos existentes
+
+Em bancos criados antes do controle de pagamentos, aplique uma única vez:
+
+```sql
+ALTER TABLE appointments ADD COLUMN paid_at DATE NULL;
+UPDATE appointments SET paid_at = appointment_date WHERE status = 'Concluído';
+```
+
+Os atendimentos já concluídos são considerados pagos porque a versão anterior
+lançava o financeiro automaticamente ao concluí-los.
 
 ## Estrutura
 
