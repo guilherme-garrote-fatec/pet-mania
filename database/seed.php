@@ -54,18 +54,18 @@ fwrite(STDOUT, "Guarde a senha agora; ela não será exibida novamente.\n");
 function seed_demo_data(PDO $pdo): void
 {
     $clients = [
-        'mariana' => ['Mariana Costa', '(18) 99124-8033', 'mariana@email.com', ['bento' => ['Bento', 'Golden Retriever', 'Macho'], 'lola' => ['Lola', 'Shih-tzu', 'Fêmea']]],
-        'rafael' => ['Rafael Nunes', '(18) 99732-1045', 'rafael@email.com', ['theo' => ['Theo', 'Spitz Alemão', 'Macho']]],
-        'beatriz' => ['Beatriz Lima', '(18) 98813-4420', 'bia.lima@email.com', ['amora' => ['Amora', 'Poodle', 'Fêmea']]],
-        'lucas' => ['Lucas Almeida', '(18) 99641-7820', 'lucas@email.com', ['max' => ['Max', 'Bulldog Francês', 'Macho']]],
+        'mariana' => ['Mariana Costa', '529.982.247-25', '(18) 99124-8033', 'mariana@email.com', ['bento' => ['Bento', 'Cão', 'Golden Retriever', 'Macho', 'Pelagem longa'], 'lola' => ['Lola', 'Cão', 'Shih-tzu', 'Fêmea', null], 'mia' => ['Mia', 'Gato', 'SRD', 'Fêmea', 'Arisca no banho']]],
+        'rafael' => ['Rafael Nunes', '111.444.777-35', '(18) 99732-1045', 'rafael@email.com', ['theo' => ['Theo', 'Cão', 'Spitz Alemão', 'Macho', null]]],
+        'beatriz' => ['Beatriz Lima', '390.533.447-05', '(18) 98813-4420', 'bia.lima@email.com', ['amora' => ['Amora', 'Cão', 'Poodle', 'Fêmea', 'Alérgica a perfume']]],
+        'lucas' => ['Lucas Almeida', '935.411.347-80', '(18) 99641-7820', 'lucas@email.com', ['max' => ['Max', 'Cão', 'Bulldog Francês', 'Macho', null]]],
     ];
     $clientIds = [];
     $petIds = [];
-    foreach ($clients as $clientKey => [$clientName, $phone, $clientEmail, $pets]) {
-        execute($pdo, 'INSERT INTO clients (name, phone, email) VALUES (?, ?, ?)', [$clientName, $phone, $clientEmail]);
+    foreach ($clients as $clientKey => [$clientName, $cpf, $phone, $clientEmail, $pets]) {
+        execute($pdo, 'INSERT INTO clients (name, cpf, phone, email) VALUES (?, ?, ?, ?)', [$clientName, $cpf, $phone, $clientEmail]);
         $clientIds[$clientKey] = (int) $pdo->lastInsertId();
         foreach ($pets as $petKey => $pet) {
-            execute($pdo, 'INSERT INTO pets (client_id, name, breed, sex) VALUES (?, ?, ?, ?)', [$clientIds[$clientKey], ...$pet]);
+            execute($pdo, 'INSERT INTO pets (client_id, name, species, breed, sex, notes) VALUES (?, ?, ?, ?, ?, ?)', [$clientIds[$clientKey], ...$pet]);
             $petIds[$petKey] = (int) $pdo->lastInsertId();
         }
     }
@@ -111,4 +111,16 @@ function seed_demo_data(PDO $pdo): void
 
     execute($pdo, 'INSERT INTO sales (sale_date, product_id, quantity, client, unit_price, total) VALUES (?, ?, ?, ?, ?, ?)', [$today, $productIds['collar'], 1, 'Mariana Costa', 49.90, 49.90]);
     execute($pdo, 'INSERT INTO sales (sale_date, product_id, quantity, client, unit_price, total) VALUES (?, ?, ?, ?, ?, ?)', [$yesterday, $productIds['shampoo'], 2, 'Venda balcão', 39.90, 79.80]);
+
+    // Ordem de serviço aberta: banho + tosa da Lola com a compra de uma coleira e um brinquedo.
+    execute($pdo, "INSERT INTO service_orders (client_id, pet_id, professional, opened_at, status, notes, total) VALUES (?, ?, 'Carla', ?, 'Aberta', 'Cliente retira às 17h', 202.40)", [$clientIds['mariana'], $petIds['lola'], $today]);
+    $orderId = (int) $pdo->lastInsertId();
+    $orderItems = [
+        ['Serviço', $serviceIds['grooming'], null, 'Banho + tosa', 1, 125, 31, 125],
+        ['Produto', null, $productIds['collar'], 'Coleira Comfort', 1, 49.90, 23, 49.90],
+        ['Produto', null, $productIds['toy'], 'Brinquedo mordedor', 1, 27.50, 11, 27.50],
+    ];
+    foreach ($orderItems as $item) {
+        execute($pdo, 'INSERT INTO service_order_items (order_id, item_type, service_id, product_id, description, quantity, unit_price, unit_cost, subtotal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [$orderId, ...$item]);
+    }
 }

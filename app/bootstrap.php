@@ -8,7 +8,7 @@ const APP_PATH = __DIR__;
  * Módulos da aplicação, na ordem em que aparecem no menu. Cada módulo vive em
  * app/modules/<nome>/module.php e devolve a sua definição (veja core/modules.php).
  */
-const APP_MODULES = ['overview', 'schedule', 'clients', 'products', 'services', 'sales', 'finance', 'reports'];
+const APP_MODULES = ['overview', 'schedule', 'orders', 'clients', 'products', 'services', 'sales', 'finance', 'reports', 'users'];
 
 foreach (['env', 'database', 'session', 'http', 'format', 'validation', 'modules', 'auth', 'router'] as $file) {
     require_once APP_PATH . "/core/{$file}.php";

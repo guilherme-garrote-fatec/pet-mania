@@ -7,13 +7,19 @@ original usado como referência visual e permanece separado da aplicação PHP.
 ## Funcionalidades
 
 - Autenticação por sessão com `password_hash()` / `password_verify()`.
-- Agenda: cadastro, edição, pesquisa por data/status, conclusão, registro de pagamento e cancelamento.
-- Clientes e pets: cadastro, atualização dos dados do tutor, pets e histórico.
+- Agenda: cadastro, edição, pesquisa por data/status, conclusão, registro de pagamento e cancelamento,
+  com bloqueio de horário duplicado para o mesmo profissional e criação de OS vinculada.
+- Ordens de Serviço: uma OS reúne serviços (para um pet) e produtos comprados pelo cliente;
+  pode ser criada a partir de um agendamento, aproveitando seus dados, e, ao ser finalizada, atualiza
+  o atendimento, baixa o estoque e lança receita, custos e comissão no financeiro.
+- Clientes e pets: tutor com CPF único e validado, vários pets no mesmo cadastro (espécie, raça,
+  sexo e observações), edição/remoção de pets sem histórico, atendimentos e OS do cliente.
 - Produtos: pesquisa, estoque, preço, custo, margem, edição e remoção protegida.
 - Serviços: cadastro, edição e ativação/desativação.
 - Vendas: gravação transacional, baixa de estoque e lançamentos financeiros.
 - Financeiro: receitas, custos, comissões, lançamentos manuais editáveis e CSV.
 - Relatórios por período com indicadores calculados a partir dos registros reais.
+- Usuários: cadastro de novos acessos na área autenticada, com senha protegida por hash.
 - Proteção CSRF nos formulários, consultas preparadas via PDO e saída escapada.
 - Layout responsivo para desktop, tablet e celular.
 
@@ -61,12 +67,21 @@ Não há dependências npm, etapas de compilação ou bibliotecas de frontend.
 
 Se desejar escolher o e-mail/nome do usuário inicial, passe-os ao comando de
 seed: `php database/seed.php admin@petmania.local "Nome da administradora"`.
+Depois de entrar, acesse **Usuários** no menu para cadastrar outros acessos. As contas
+cadastradas podem ser identificadas como **Administradora** ou **Atendente**; por enquanto,
+ambos os perfis têm as mesmas permissões no sistema.
 
 ## Observações de operação
 
-- A conclusão do atendimento é independente do recebimento. Use “Marcar pago” na
+- Para atendimentos sem OS, a conclusão é independente do recebimento. Use “Marcar pago” na
   agenda para lançar a receita, os custos e a comissão; somente então o
   atendimento entra no financeiro. A data dos lançamentos é a data do pagamento.
+- Ao criar uma OS pelo agendamento, cliente, pet, profissional e serviço são vinculados.
+  Finalizar ou cancelar a OS também atualiza o agendamento; o recebimento deve ser feito
+  somente pela OS para evitar lançamentos duplicados.
+- Os campos de funcionário na agenda e nas OS usam a lista de contas cadastradas em
+  **Usuários**. Cadastre ali cada funcionário antes de selecioná-lo; OS vinculadas mantêm
+  o funcionário herdado do agendamento.
 - Somente agendamentos pendentes (`Agendado`) podem ser editados ou cancelados.
 - A venda reduz o estoque na mesma transação que grava a venda e o financeiro.
 - Lançamentos financeiros automáticos são somente leitura; os manuais podem ser
@@ -78,6 +93,23 @@ seed: `php database/seed.php admin@petmania.local "Nome da administradora"`.
   o diretório raiz do projeto ao servidor web.
 
 ### Atualização de bancos existentes
+
+Em bancos criados antes das Ordens de Serviço (CPF, espécie/observações do pet e tabelas
+`service_orders`/`service_order_items`), aplique uma única vez:
+
+```sh
+mysql -u petmania -p pet_mania < database/migrations/2026-11-30-ordens-de-servico.sql
+```
+
+Clientes antigos ficam sem CPF até a próxima edição do cadastro, quando o campo passa a ser exigido.
+
+Em bancos que já possuem Ordens de Serviço, aplique também a integração com a agenda, uma única vez:
+
+```sh
+mysql -u petmania -p pet_mania < database/migrations/2026-11-30-integracao-agenda-os.sql
+```
+
+Essa migração deve ser aplicada após `2026-11-30-ordens-de-servico.sql`.
 
 Em bancos criados antes do controle de pagamentos, aplique uma única vez:
 
@@ -114,15 +146,17 @@ app/
   modules/
     overview/          # Visão geral (painel inicial)
     schedule/          # Agenda
+    orders/            # Ordens de Serviço (serviços + produtos do cliente)
     clients/           # Clientes & Pets
     products/          # Produtos e estoque
     services/          # Serviços
     sales/             # Vendas
     finance/           # Financeiro
     reports/           # Relatórios e exportação CSV
+    users/              # Cadastro de acessos ao sistema
 database/
   schema.sql           # Esquema MySQL/MariaDB
-  schema.sqlite.sql    # Esquema SQLite de desenvolvimento
+  migrations/          # Scripts de atualização de bancos existentes
   seed.php             # Criação da conta inicial e dados de demonstração
 public/
   index.php            # Único ponto de entrada (document root)

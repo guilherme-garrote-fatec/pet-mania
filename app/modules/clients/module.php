@@ -14,8 +14,9 @@ return [
     ],
     'forms' => [
         'client' => [
-            'title' => 'Novo cliente e pet',
-            'description' => 'Cadastre o tutor e seu primeiro pet.',
+            'title' => 'Novo cliente e pets',
+            'description' => 'Cadastre o tutor e um ou mais pets.',
+            'wide' => true,
             'action' => 'save_client',
             'render' => 'render_client_form',
             'load' => 'find_client',

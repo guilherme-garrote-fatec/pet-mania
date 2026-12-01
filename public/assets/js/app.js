@@ -64,6 +64,86 @@
   quantityInput?.addEventListener("input", updateSaleTotal);
   updateSaleTotal();
 
+
+  // Linhas repetíveis (pets do cliente, itens da OS): <template data-row-template="x">
+  // com __INDEX__ é clonado em [data-rows="x"] ao clicar em [data-add-row="x"].
+  let rowCounter = 1000;
+  const money = (value) =>
+    new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
+
+  const orderTotal = document.querySelector("[data-order-total]");
+  const updateOrderTotal = () => {
+    if (!orderTotal) return;
+    let sum = 0;
+    document.querySelectorAll("[data-order-items] [data-row]").forEach((row) => {
+      const option = row.querySelector("[data-order-item]")?.selectedOptions[0];
+      const quantity = Math.max(0, Number(row.querySelector("[data-order-quantity]")?.value || 0));
+      sum += Number(option?.dataset.price || 0) * quantity;
+    });
+    orderTotal.textContent = money(sum);
+  };
+
+  document.querySelectorAll("[data-add-row]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const name = button.getAttribute("data-add-row");
+      const template = document.querySelector(`template[data-row-template="${name}"]`);
+      const list = document.querySelector(`[data-rows="${name}"]`);
+      if (!(template instanceof HTMLTemplateElement) || !list) return;
+      const html = template.innerHTML.replaceAll("__INDEX__", String(rowCounter++));
+      list.insertAdjacentHTML("beforeend", html);
+      list.lastElementChild?.querySelector("input, select")?.focus();
+      updateOrderTotal();
+    });
+  });
+
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-remove-row]") : null;
+    if (!button) return;
+    const row = button.closest("[data-row]");
+    const list = row?.parentElement;
+    if (row && list && list.querySelectorAll("[data-row]").length > 1) {
+      row.remove();
+    } else if (row) {
+      row.querySelectorAll("input:not([type=hidden])").forEach((input) => {
+        input.value = input.type === "number" ? "1" : "";
+      });
+      row.querySelectorAll("select").forEach((select) => (select.selectedIndex = 0));
+    }
+    updateOrderTotal();
+  });
+
+  document.addEventListener("input", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-order-items]")) updateOrderTotal();
+  });
+  document.addEventListener("change", (event) => {
+    if (event.target instanceof Element && event.target.closest("[data-order-items]")) updateOrderTotal();
+  });
+  updateOrderTotal();
+
+  // Máscaras de CPF e telefone.
+  const masks = {
+    cpf: (digits) =>
+      digits
+        .slice(0, 11)
+        .replace(/(\d{3})(\d)/, "$1.$2")
+        .replace(/(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+        .replace(/(\d{3})(\d{1,2})$/, "$1-$2"),
+    phone: (digits) => {
+      const d = digits.slice(0, 11);
+      if (d.length <= 2) return d.length ? `(${d}` : "";
+      if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+      if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+      return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+    },
+  };
+  document.querySelectorAll("[data-mask]").forEach((input) => {
+    const mask = masks[input.getAttribute("data-mask")];
+    if (!mask) return;
+    input.addEventListener("input", () => {
+      input.value = mask(input.value.replace(/\D/g, ""));
+    });
+  });
+
   document.querySelector("[data-date-navigation]")?.addEventListener("change", (event) => {
     const date = event.currentTarget.value;
     if (date) window.location.href = `?page=schedule&date=${encodeURIComponent(date)}`;

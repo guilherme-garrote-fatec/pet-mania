@@ -89,9 +89,6 @@ function render_layout(string $page, array $user, string $content, ?array $flash
             <a class="nav-item<?= $page === $key ? ' nav-item--active' : '' ?>" href="<?= e(page_url($key)) ?>" <?= $page === $key ? ' aria-current="page"' : '' ?>><?= icon($module['icon'], 19) ?><span><?= e($module['label']) ?></span></a>
           <?php endforeach; ?>
         </nav>
-        <div class="sidebar-help"><span><?= icon('paw', 18) ?></span><strong>Precisa de ajuda?</strong>
-          <p>Consulte a documentação de instalação e configuração do sistema.</p>
-        </div>
         <div class="profile"><span class="avatar"><?= e($initials) ?></span>
           <div><strong><?= e($user['name']) ?></strong><span><?= e($user['role']) ?></span></div>
           <?= post_button('logout', $page, icon('logout', 17), 'icon-button logout-button') ?>
@@ -128,7 +125,7 @@ function render_modal(PDO $pdo, string $page, array $form, ?array $record): stri
   ob_start();
 ?>
   <dialog class="modal" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-card">
+    <div class="modal-card<?= empty($form['wide']) ? '' : ' modal-card--wide' ?>">
       <div class="modal-head">
         <div><span>CADASTRO</span>
           <h2 id="modal-title"><?= e($title) ?></h2>

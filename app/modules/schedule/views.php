@@ -54,7 +54,7 @@ function render_schedule(PDO $pdo, array $user): string
         </div>
       <?php endif; ?>
       <?php foreach ($rows as $item): ?>
-        <div class="appointment-card">
+        <div class="appointment-card" id="appointment-<?= e($item['id']) ?>">
           <div class="appointment-time">
             <strong><?= e(short_time($item['appointment_time'])) ?></strong>
             <span><?= e($item['duration']) ?> min</span>
@@ -76,35 +76,47 @@ function render_schedule(PDO $pdo, array $user): string
           </div>
           <span class="status-badge status-badge--<?= e(status_class($item['status'])) ?>"><?= e($item['status']) ?></span>
           <div class="row-actions">
-            <?php if ($item['status'] === 'Agendado' || $item['status'] === 'Em andamento'): ?>
-              <form method="post" class="inline-form" data-confirm="Concluir este atendimento? O financeiro será atualizado após o pagamento.">
-                <?= csrf_field() ?>
-                <input type="hidden" name="action" value="complete_appointment">
-                <input type="hidden" name="_page" value="schedule">
-                <input type="hidden" name="id" value="<?= e($item['id']) ?>">
-                <button class="button button--secondary appointment-action-button" type="submit" title="Concluir atendimento"><?= icon('check', 15) ?>Concluir</button>
-              </form>
-            <?php endif; ?>
-            <?php if ($item['status'] === 'Concluído' && $item['paid_at'] === null): ?>
-              <form method="post" class="inline-form" data-confirm="Confirmar o recebimento de <?= e(money($item['service_price'])) ?> e lançar receita, custos e comissão no financeiro?">
-                <?= csrf_field() ?>
-                <input type="hidden" name="action" value="pay_appointment">
-                <input type="hidden" name="_page" value="schedule">
-                <input type="hidden" name="id" value="<?= e($item['id']) ?>">
-                <button class="button button--secondary appointment-action-button" type="submit">Marcar pago</button>
-              </form>
-            <?php endif; ?>
-            <?php if ($item['status'] === 'Agendado'): ?>
-              <a class="icon-button" title="Editar" href="<?= e(page_url('schedule', ['modal' => 'appointment', 'id' => $item['id'], 'date' => $date])) ?>">
-                <?= icon('edit', 15) ?>
+            <?php if ($item['service_order_id'] !== null): ?>
+              <?php
+              $orderLink = $item['service_order_status'] === 'Aberta'
+                  ? page_url('orders', ['modal' => 'order', 'id' => $item['service_order_id']])
+                  : page_url('orders', ['q' => '#' . $item['service_order_id']]) . '#os-' . $item['service_order_id'];
+              ?>
+              <a class="button button--secondary appointment-action-button" href="<?= e($orderLink) ?>">
+                <?= icon('clipboard', 15) ?><?= $item['service_order_status'] === 'Aberta' ? 'Abrir' : 'Ver' ?> <?= e(order_number($item['service_order_id'])) ?>
               </a>
-              <form method="post" class="inline-form" data-confirm="Cancelar este agendamento?">
-                <?= csrf_field() ?>
-                <input type="hidden" name="action" value="cancel_appointment">
-                <input type="hidden" name="_page" value="schedule">
-                <input type="hidden" name="id" value="<?= e($item['id']) ?>">
-                <button class="icon-button" type="submit"><?= icon('close', 16) ?></button>
-              </form>
+            <?php else: ?>
+              <?php if ($item['status'] === 'Agendado' || $item['status'] === 'Em andamento'): ?>
+                <?= post_button('create_order_from_appointment', 'schedule', icon('clipboard', 15) . 'Criar OS', 'button button--secondary appointment-action-button', ['id' => (string) $item['id']], 'Criar uma OS com o serviço deste agendamento? Depois, os ajustes e o recebimento serão feitos pela OS.') ?>
+                <form method="post" class="inline-form" data-confirm="Concluir este atendimento? O financeiro será atualizado após o pagamento.">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="action" value="complete_appointment">
+                  <input type="hidden" name="_page" value="schedule">
+                  <input type="hidden" name="id" value="<?= e($item['id']) ?>">
+                  <button class="button button--secondary appointment-action-button" type="submit" title="Concluir atendimento"><?= icon('check', 15) ?>Concluir</button>
+                </form>
+              <?php endif; ?>
+              <?php if ($item['status'] === 'Concluído' && $item['paid_at'] === null): ?>
+                <form method="post" class="inline-form" data-confirm="Confirmar o recebimento de <?= e(money($item['service_price'])) ?> e lançar receita, custos e comissão no financeiro?">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="action" value="pay_appointment">
+                  <input type="hidden" name="_page" value="schedule">
+                  <input type="hidden" name="id" value="<?= e($item['id']) ?>">
+                  <button class="button button--secondary appointment-action-button" type="submit">Marcar pago</button>
+                </form>
+              <?php endif; ?>
+              <?php if ($item['status'] === 'Agendado'): ?>
+                <a class="icon-button" title="Editar" href="<?= e(page_url('schedule', ['modal' => 'appointment', 'id' => $item['id'], 'date' => $date])) ?>">
+                  <?= icon('edit', 15) ?>
+                </a>
+                <form method="post" class="inline-form" data-confirm="Cancelar este agendamento?">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="action" value="cancel_appointment">
+                  <input type="hidden" name="_page" value="schedule">
+                  <input type="hidden" name="id" value="<?= e($item['id']) ?>">
+                  <button class="icon-button" type="submit"><?= icon('close', 16) ?></button>
+                </form>
+              <?php endif; ?>
             <?php endif; ?>
           </div>
         </div>
@@ -161,7 +173,13 @@ function render_appointment_form(PDO $pdo, ?array $record): string
       </select>
     </label>
     <div class="form-grid"><label class="field"><span>Data <b>*</b></span><input type="date" name="date" value="<?= e($date) ?>" required></label><label class="field"><span>Horário <b>*</b></span><input type="time" name="time" value="<?= e(short_time($record['appointment_time'] ?? '')) ?>" required></label></div>
-    <label class="field"><span>Profissional <b>*</b></span><input name="professional" value="<?= e($record['professional'] ?? 'Eliane') ?>" maxlength="120" required></label>
+    <label class="field">
+      <span>Funcionário <b>*</b></span>
+      <select name="professional_id" required>
+        <option value="" disabled<?= empty($record['professional']) || staff_member_id_by_name($pdo, (string) $record['professional']) === null ? ' selected' : '' ?>>Selecione um funcionário</option>
+        <?= staff_member_options($pdo, (string) ($record['professional'] ?? '')) ?>
+      </select>
+    </label>
     <?php
     return (string) ob_get_clean();
 }
